@@ -37,9 +37,11 @@ serializeBatch batch = BL.toStrict . BSB.toLazyByteString $ foldMap calculatePix
 
 parallelBuildBatchesPixelBytes batchSize =
   let screenPositions = [(screenX, screenY) | screenY <- [0 .. height - 1], screenX <- [0 .. width - 1]]
-      batches = chunksOf 12 screenPositions
-      strictChunks = parMap rdeepseq serializeBatch batches
-  in BS.concat strictChunks
+      batches = chunksOf 60000 screenPositions
+      parallelProcess f = withStrategy (parListChunk 24 rseq) f
+      strictChunks batches =  map serializeBatch batches
+      strictChunksPar = parallelProcess $ strictChunks batches
+  in BS.concat strictChunksPar
 
 displayPicture :: IO ()
 displayPicture = do

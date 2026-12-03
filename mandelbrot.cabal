@@ -73,7 +73,7 @@ executable mandelbrot
         parallel,
         split,
         gloss
-    ghc-options: -O2 -threaded -rtsopts "-with-rtsopts=-N12"
+    ghc-options: -threaded -rtsopts -O
     
     -- Directories containing source files.
     hs-source-dirs:   app
