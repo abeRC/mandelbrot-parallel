@@ -71,11 +71,9 @@ executable mandelbrot
         bytestring,
         timeit,
         parallel,
+        split,
         gloss
-    ghc-options:
-        -threaded
-        -rtsopts
-        -with-rtsopts=-N12
+    ghc-options: -O2 -threaded -rtsopts "-with-rtsopts=-N12"
     
     -- Directories containing source files.
     hs-source-dirs:   app

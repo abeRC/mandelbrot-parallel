@@ -2,7 +2,9 @@ module DisplayPicture(displayPicture) where
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as BSB
+import qualified Data.ByteString.Lazy as BL
 import Data.Word (Word8)
+import Data.List.Split(chunksOf)
 import Data.Complex
 import Graphics.Gloss
 import System.TimeIt (timeItT)
@@ -30,30 +32,19 @@ calculatePixel (screenX, screenY) = BSB.word8(grayLevel) <> BSB.word8(grayLevel)
                                         strength = mandelbrot (worldX :+ worldY)
                                         grayLevel = round $ strength * 255
 
-calculatePixels :: [(Int, Int)] -> [BSB.Builder]
-calculatePixels pixels = map calculatePixel pixels 
+serializeBatch :: [(Int, Int)] -> BS.ByteString
+serializeBatch batch = BL.toStrict . BSB.toLazyByteString $ foldMap calculatePixel batch
 
--- `using` parListChunk 10 rseq
--- Generate RGBA bytes (4 bytes per pixel: R, G, B, A)
-pixelBytes :: BS.StrictByteString
-pixelBytes = BS.toStrict $ BSB.toLazyByteString coloredPixelBytes
-            where coloredPixelBytes = mconcat (calculatePixels screenPositions)
-                  screenPositions = [(screenX, screenY) | screenY <- [0 .. height - 1], screenX <- [0 .. width - 1]]  
-
-
--- Generate RGBA bytes (4 bytes per pixel: R, G, B, A)
-{- pixelBytes :: BS.ByteString
-pixelBytes = BS.pack (concatMap pixelAt screenPositions `using` parListChunk 10 rdeepseq)
-  where
-    pixelAt :: (Int, Int) -> [Word8]
-    pixelAt (screenX, screenY) = grayShade strength 
-          where (worldX, worldY) = screenToWorld (screenX, screenY)
-                strength = mandelbrot (worldX :+ worldY)
-    screenPositions = [(screenX, screenY) | screenY <- [0 .. height - 1], screenX <- [0 .. width - 1]]  -}
+parallelBuildBatchesPixelBytes batchSize =
+  let screenPositions = [(screenX, screenY) | screenY <- [0 .. height - 1], screenX <- [0 .. width - 1]]
+      batches = chunksOf 12 screenPositions
+      strictChunks = parMap rdeepseq serializeBatch batches
+  in BS.concat strictChunks
 
 displayPicture :: IO ()
 displayPicture = do
-    (seconds, evaluatedPixels) <- timeItT $ evaluate pixelBytes
+    (seconds, evaluatedPixels) <- timeItT $ evaluate $ parallelBuildBatchesPixelBytes 60000
+    print $ BS.length evaluatedPixels
     putStrLn $ "Took " ++ show seconds ++ " seconds"
     display
         (InWindow "Pixels" (width, height) (0, 0))
