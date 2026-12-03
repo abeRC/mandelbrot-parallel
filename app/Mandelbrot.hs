@@ -3,7 +3,7 @@ module Mandelbrot(mandelbrot) where
 import Data.Complex
 
 maxIter :: Int
-maxIter = 256
+maxIter = 512
 
 magnSquared :: Complex Double -> Double
 magnSquared (a :+ b) = a**2 + b**2
